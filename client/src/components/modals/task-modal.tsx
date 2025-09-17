@@ -26,7 +26,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
     description: "",
     status: defaultStatus || "todo",
     priority: "medium",
-    assigneeId: "",
+    assigneeId: "unassigned",
     dueDate: "",
     progress: 0,
   });
@@ -44,7 +44,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
       return apiRequest("POST", "/api/tasks", {
         ...data,
         projectId,
-        dueDate: data.dueDate ? new Date(data.dueDate) : null,
+        dueDate: data.dueDate ? new Date(data.dueDate + "T00:00:00.000Z") : null,
       });
     },
     onSuccess: () => {
@@ -70,7 +70,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
     mutationFn: async (data: any) => {
       return apiRequest("PATCH", `/api/tasks/${task?.id}`, {
         ...data,
-        dueDate: data.dueDate ? new Date(data.dueDate) : null,
+        dueDate: data.dueDate ? new Date(data.dueDate + "T00:00:00.000Z") : null,
       });
     },
     onSuccess: () => {
@@ -122,7 +122,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
         description: task.description || "",
         status: task.status,
         priority: task.priority,
-        assigneeId: task.assigneeId || "",
+        assigneeId: task.assigneeId || "unassigned",
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : "",
         progress: task.progress || 0,
       });
@@ -132,7 +132,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
         description: "",
         status: defaultStatus || "todo",
         priority: "medium",
-        assigneeId: "",
+        assigneeId: "unassigned",
         dueDate: "",
         progress: 0,
       });
@@ -150,10 +150,15 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
       return;
     }
 
+    const submitData = {
+      ...formData,
+      assigneeId: formData.assigneeId === "unassigned" ? null : formData.assigneeId
+    };
+
     if (task) {
-      updateTaskMutation.mutate(formData);
+      updateTaskMutation.mutate(submitData);
     } else {
-      createTaskMutation.mutate(formData);
+      createTaskMutation.mutate(submitData);
     }
   };
 
@@ -235,7 +240,7 @@ export default function TaskModal({ isOpen, onClose, task, projectId, defaultSta
                   <SelectValue placeholder="담당자 선택" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">미할당</SelectItem>
+                  <SelectItem value="unassigned">미할당</SelectItem>
                   {users.map((user) => (
                     <SelectItem key={user.id} value={user.id}>
                       {user.name}

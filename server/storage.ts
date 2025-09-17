@@ -115,7 +115,8 @@ export class MemStorage implements IStorage {
       priority: "medium",
       projectId: project1.id,
       assigneeId: user2.id,
-      progress: 100
+      progress: 100,
+      dueDate: null
     });
   }
 
