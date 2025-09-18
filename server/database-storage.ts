@@ -216,15 +216,16 @@ export class DatabaseStorage implements IStorage {
     const randomPassword3 = Math.random().toString(36).slice(-12) + "!C3";
     
     console.log("Demo users created with passwords:");
-    console.log(`Admin (김민준): username=admin, password=${randomPassword1}`);
+    console.log(`Admin (관리자): username=admin, password=1111`);
     console.log(`Designer (김민주): username=designer, password=${randomPassword2}`);
     console.log(`Developer (박서준): username=developer, password=${randomPassword3}`);
 
+    // Create admin user with fixed password 1111
     const user1 = await this.createUser({
       username: "admin",
-      password: randomPassword1,
-      name: "김민준",
-      role: "Project Manager",
+      password: "1111",
+      name: "관리자",
+      role: "admin",
       avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40"
     });
 
@@ -232,14 +233,14 @@ export class DatabaseStorage implements IStorage {
       username: "designer", 
       password: randomPassword2,
       name: "김민주",
-      role: "UI Designer"
+      role: "member"
     });
 
     const user3 = await this.createUser({
       username: "developer",
       password: randomPassword3,
       name: "박서준",
-      role: "Frontend Developer"
+      role: "member"
     });
 
     // Create sample projects
