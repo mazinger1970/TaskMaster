@@ -11,6 +11,7 @@ import Login from "@/pages/login";
 import NotFound from "@/pages/not-found";
 import UserManagement from "@/pages/admin/users";
 import Calendar from "@/pages/calendar";
+import Reports from "@/pages/reports";
 import { useEffect } from "react";
 
 function AuthenticatedRouter() {
@@ -43,6 +44,7 @@ function AuthenticatedRouter() {
           <Route path="/projects" component={Projects} />
           <Route path="/projects/:id" component={ProjectBoard} />
           <Route path="/calendar" component={Calendar} />
+          <Route path="/reports" component={Reports} />
           <Route path="/admin/users" component={UserManagement} />
           <Route component={NotFound} />
         </>
