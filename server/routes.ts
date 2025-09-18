@@ -1,10 +1,87 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProjectSchema, insertTaskSchema } from "@shared/schema";
+import { insertProjectSchema, insertTaskSchema, loginSchema, type AuthUser, type UserRole } from "@shared/schema";
 import { z } from "zod";
+import bcrypt from "bcrypt";
+
+// Authentication middleware
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.user) {
+    return res.status(401).json({ message: '로그인이 필요합니다' });
+  }
+  req.user = req.session.user;
+  next();
+}
+
+function requireRole(role: UserRole) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user || req.user.role !== role) {
+      return res.status(403).json({ message: '권한이 없습니다' });
+    }
+    next();
+  };
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Authentication routes
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = loginSchema.parse(req.body);
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ message: '아이디 또는 패스워드가 잘못되었습니다' });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: '아이디 또는 패스워드가 잘못되었습니다' });
+      }
+
+      // Store user in session
+      const authUser: AuthUser = {
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        role: user.role as UserRole,
+        avatar: user.avatar,
+      };
+      
+      req.session.user = authUser;
+      res.json({ user: authUser });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "잘못된 입력입니다", errors: error.errors });
+      }
+      res.status(500).json({ message: "로그인 처리 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ message: "로그아웃 처리 중 오류가 발생했습니다" });
+      }
+      res.clearCookie('connect.sid');
+      res.json({ message: "로그아웃되었습니다" });
+    });
+  });
+
+  app.get("/api/auth/me", (req, res) => {
+    if (!req.session.user) {
+      return res.status(401).json({ message: '로그인이 필요합니다' });
+    }
+    res.json({ user: req.session.user });
+  });
+  // Apply authentication middleware to all API routes except auth
+  app.use('/api', (req, res, next) => {
+    if (req.path.startsWith('/auth')) {
+      return next();
+    }
+    return requireAuth(req, res, next);
+  });
+
   // Project routes
   app.get("/api/projects", async (req, res) => {
     try {

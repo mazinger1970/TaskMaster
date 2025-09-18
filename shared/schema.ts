@@ -8,7 +8,7 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   name: text("name").notNull(),
-  role: text("role").notNull().default("member"),
+  role: text("role").notNull().default("member"), // admin, manager, member
   avatar: text("avatar"),
 });
 
@@ -36,6 +36,8 @@ export const tasks = pgTable("tasks", {
 
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
+}).extend({
+  role: z.enum(['admin', 'manager', 'member']).default('member'),
 });
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
@@ -67,6 +69,24 @@ export type TaskWithAssignee = Task & {
 
 export type ProjectWithTasks = Project & {
   tasks: TaskWithAssignee[];
+};
+
+// Authentication types
+export type UserRole = 'admin' | 'manager' | 'member';
+
+export const loginSchema = z.object({
+  username: z.string().min(1, '아이디를 입력해주세요'),
+  password: z.string().min(1, '패스워드를 입력해주세요'),
+});
+
+export type LoginRequest = z.infer<typeof loginSchema>;
+
+export type AuthUser = {
+  id: string;
+  username: string;
+  name: string;
+  role: UserRole;
+  avatar?: string | null;
 };
 
 // Relations
