@@ -40,6 +40,13 @@ export const insertUserSchema = createInsertSchema(users).omit({
   role: z.enum(['admin', 'manager', 'member']).default('member'),
 });
 
+export const updateUserSchema = createInsertSchema(users).omit({
+  id: true,
+}).extend({
+  role: z.enum(['admin', 'manager', 'member']).optional(),
+  password: z.string().min(1).optional(),
+}).partial();
+
 export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
   createdAt: true,
@@ -53,6 +60,7 @@ export const insertTaskSchema = createInsertSchema(tasks).omit({
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpdateUser = z.infer<typeof updateUserSchema>;
 export type User = typeof users.$inferSelect;
 
 export type InsertProject = z.infer<typeof insertProjectSchema>;

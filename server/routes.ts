@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProjectSchema, insertTaskSchema, loginSchema, type AuthUser, type UserRole } from "@shared/schema";
+import { insertProjectSchema, insertTaskSchema, insertUserSchema, updateUserSchema, loginSchema, type AuthUser, type UserRole } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcrypt";
 
@@ -24,6 +24,87 @@ function requireRole(role: UserRole) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Admin user management routes (must come before general auth middleware)
+  app.get("/api/admin/users", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const users = await storage.getPublicUsers();
+      res.json(users);
+    } catch (error) {
+      console.error('Error getting users:', error);
+      res.status(500).json({ message: '사용자 목록을 가져오는 중 오류가 발생했습니다' });
+    }
+  });
+
+  app.post("/api/admin/users", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const result = insertUserSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          message: '입력 데이터가 올바르지 않습니다',
+          errors: result.error.errors 
+        });
+      }
+
+      const user = await storage.createUser(result.data);
+      const { password, ...publicUser } = user;
+      res.status(201).json(publicUser);
+    } catch (error) {
+      console.error('Error creating user:', error);
+      if ((error as any).code === '23505') { // Unique constraint violation
+        return res.status(409).json({ message: '이미 존재하는 사용자명입니다' });
+      }
+      res.status(500).json({ message: '사용자 생성 중 오류가 발생했습니다' });
+    }
+  });
+
+  app.patch("/api/admin/users/:id", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const result = updateUserSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          message: '입력 데이터가 올바르지 않습니다',
+          errors: result.error.errors 
+        });
+      }
+
+      const user = await storage.updateUser(req.params.id, result.data);
+      if (!user) {
+        return res.status(404).json({ message: '사용자를 찾을 수 없습니다' });
+      }
+
+      const { password, ...publicUser } = user;
+      res.json(publicUser);
+    } catch (error) {
+      console.error('Error updating user:', error);
+      if ((error as any).code === '23505') { // Unique constraint violation
+        return res.status(409).json({ message: '이미 존재하는 사용자명입니다' });
+      }
+      res.status(500).json({ message: '사용자 수정 중 오류가 발생했습니다' });
+    }
+  });
+
+  app.delete("/api/admin/users/:id", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const userId = req.params.id;
+      const sessionUserId = (req.session as any).user?.id;
+      
+      // Prevent admin from deleting themselves
+      if (userId === sessionUserId) {
+        return res.status(400).json({ message: '자신의 계정은 삭제할 수 없습니다' });
+      }
+
+      const deleted = await storage.deleteUser(userId);
+      if (!deleted) {
+        return res.status(404).json({ message: '사용자를 찾을 수 없습니다' });
+      }
+
+      res.json({ message: '사용자가 삭제되었습니다' });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      res.status(500).json({ message: '사용자 삭제 중 오류가 발생했습니다' });
+    }
+  });
+
   // Authentication routes
   app.post("/api/auth/login", async (req, res) => {
     try {

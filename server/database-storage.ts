@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks, type PublicUser, users, projects, tasks } from "@shared/schema";
+import { type User, type InsertUser, type UpdateUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks, type PublicUser, users, projects, tasks } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 import type { IStorage } from "./storage";
@@ -32,6 +32,42 @@ export class DatabaseStorage implements IStorage {
 
   async getUsers(): Promise<User[]> {
     return await db.select().from(users);
+  }
+
+  async updateUser(id: string, updates: UpdateUser): Promise<User | undefined> {
+    const updateData: Partial<typeof users.$inferInsert> = {};
+    
+    if (updates.username) updateData.username = updates.username;
+    if (updates.name) updateData.name = updates.name;
+    if (updates.role) updateData.role = updates.role;
+    if (updates.avatar !== undefined) updateData.avatar = updates.avatar;
+    
+    // Hash password if provided
+    if (updates.password) {
+      updateData.password = await bcrypt.hash(updates.password, 10);
+    }
+
+    const [user] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    
+    return user || undefined;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    // Clear assignee from tasks first
+    await db
+      .update(tasks)
+      .set({ assigneeId: null })
+      .where(eq(tasks.assigneeId, id));
+      
+    const result = await db
+      .delete(users)
+      .where(eq(users.id, id));
+    
+    return (result.rowCount ?? 0) > 0;
   }
 
   async getPublicUsers(): Promise<PublicUser[]> {

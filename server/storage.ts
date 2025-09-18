@@ -1,12 +1,15 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks, type PublicUser } from "@shared/schema";
+import { type User, type InsertUser, type UpdateUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks, type PublicUser } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { DatabaseStorage } from "./database-storage";
+import bcrypt from "bcrypt";
 
 export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: UpdateUser): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
   getUsers(): Promise<User[]>;
   getPublicUsers?(): Promise<PublicUser[]>;
 
@@ -48,7 +51,7 @@ export class MemStorage implements IStorage {
       username: "admin",
       password: "password",
       name: "김민준",
-      role: "Project Manager",
+      role: "admin",
       avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40"
     });
 
@@ -56,14 +59,14 @@ export class MemStorage implements IStorage {
       username: "designer",
       password: "password",
       name: "김민주",
-      role: "UI Designer"
+      role: "member"
     });
 
     const user3 = await this.createUser({
       username: "developer",
       password: "password",
       name: "박서준",
-      role: "Frontend Developer"
+      role: "member"
     });
 
     // Create sample projects
@@ -135,9 +138,11 @@ export class MemStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
+    const hashedPassword = await bcrypt.hash(insertUser.password, 10);
     const user: User = { 
       ...insertUser, 
       id,
+      password: hashedPassword,
       role: insertUser.role || "member",
       avatar: insertUser.avatar || null,
     };
@@ -145,8 +150,42 @@ export class MemStorage implements IStorage {
     return user;
   }
 
+  async updateUser(id: string, updates: UpdateUser): Promise<User | undefined> {
+    const existing = this.users.get(id);
+    if (!existing) return undefined;
+
+    const updateData = { ...updates };
+    
+    // Hash password if provided
+    if (updates.password) {
+      updateData.password = await bcrypt.hash(updates.password, 10);
+    }
+
+    const updated: User = { ...existing, ...updateData };
+    this.users.set(id, updated);
+    return updated;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    // Also clear assignee from tasks
+    const userTasks = Array.from(this.tasks.values()).filter(task => task.assigneeId === id);
+    userTasks.forEach(task => {
+      const updated = { ...task, assigneeId: null };
+      this.tasks.set(task.id, updated);
+    });
+    
+    return this.users.delete(id);
+  }
+
   async getUsers(): Promise<User[]> {
     return Array.from(this.users.values());
+  }
+
+  async getPublicUsers(): Promise<PublicUser[]> {
+    return Array.from(this.users.values()).map(user => {
+      const { password, ...publicUser } = user;
+      return publicUser;
+    });
   }
 
   // Project methods
