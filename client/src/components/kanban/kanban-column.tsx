@@ -51,13 +51,31 @@ export default function KanbanColumn({ title, tasks, status, projectId, color }:
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const taskId = e.dataTransfer.getData("text/plain");
-    if (taskId) {
-      handleTaskDrop(taskId, status);
+    const dragData = e.dataTransfer.getData("application/json");
+    if (dragData) {
+      try {
+        const { id: taskId, fromStatus } = JSON.parse(dragData);
+        if (fromStatus !== status) {
+          updateTaskMutation.mutate({
+            taskId,
+            updates: { status }
+          });
+        }
+      } catch {
+        // Fallback to simple approach
+        const taskId = e.dataTransfer.getData("text/plain");
+        if (taskId) {
+          updateTaskMutation.mutate({
+            taskId,
+            updates: { status }
+          });
+        }
+      }
     }
   };
 

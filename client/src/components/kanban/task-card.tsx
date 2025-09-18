@@ -41,6 +41,11 @@ export default function TaskCard({ task }: TaskCardProps) {
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData("text/plain", task.id);
+    e.dataTransfer.setData("application/json", JSON.stringify({ 
+      id: task.id, 
+      fromStatus: task.status 
+    }));
+    e.dataTransfer.effectAllowed = "move";
   };
 
   const isCompleted = task.status === "completed";
