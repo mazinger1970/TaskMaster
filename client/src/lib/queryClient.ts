@@ -41,6 +41,26 @@ export const getQueryFn: <T>(options: {
     return await res.json();
   };
 
+// Global 401 handler for session expiry
+let isRedirectingToLogin = false;
+
+function handle401Error() {
+  if (isRedirectingToLogin) return;
+  isRedirectingToLogin = true;
+  
+  // Clear auth data
+  queryClient.setQueryData(['/api/auth/me'], null);
+  queryClient.invalidateQueries();
+  
+  // Navigate to login page
+  window.location.href = '/login';
+  
+  // Reset flag after navigation
+  setTimeout(() => {
+    isRedirectingToLogin = false;
+  }, 1000);
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -52,6 +72,21 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       retry: false,
+      onError: (error) => {
+        if (error.message.includes('401')) {
+          handle401Error();
+        }
+      },
     },
   },
+});
+
+// Global query error handler
+queryClient.getQueryCache().subscribe((event) => {
+  if (event?.type === 'updated' && event?.query?.state?.error) {
+    const error = event.query.state.error as Error;
+    if (error.message.includes('401')) {
+      handle401Error();
+    }
+  }
 });

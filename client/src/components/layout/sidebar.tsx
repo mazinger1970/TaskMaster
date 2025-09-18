@@ -1,14 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   Home, 
   FolderOpen, 
   Calendar, 
   BarChart3, 
   CheckSquare,
-  Settings
+  Settings,
+  LogOut,
+  Users
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { 
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Project } from "@shared/schema";
 
 interface SidebarProps {
@@ -17,6 +29,7 @@ interface SidebarProps {
 
 export default function Sidebar({ onProjectSelect }: SidebarProps) {
   const [location, navigate] = useLocation();
+  const { user, isAdmin, logout, isLoggingOut } = useAuth();
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
@@ -35,6 +48,7 @@ export default function Sidebar({ onProjectSelect }: SidebarProps) {
     { path: "/projects", label: "프로젝트", icon: FolderOpen },
     { path: "/calendar", label: "캘린더", icon: Calendar },
     { path: "/reports", label: "리포트", icon: BarChart3 },
+    ...(isAdmin ? [{ path: "/admin/users", label: "사용자 관리", icon: Users }] : []),
   ];
 
   return (
@@ -105,21 +119,48 @@ export default function Sidebar({ onProjectSelect }: SidebarProps) {
 
       {/* User Profile */}
       <div className="p-4 border-t border-sidebar-border">
-        <div className="flex items-center space-x-3">
-          <img 
-            src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40" 
-            alt="Profile picture" 
-            className="w-10 h-10 rounded-full"
-            data-testid="img-profile"
-          />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium" data-testid="text-user-name">김민준</p>
-            <p className="text-xs text-sidebar-foreground/70">Project Manager</p>
-          </div>
-          <button className="text-sidebar-foreground/70 hover:text-sidebar-foreground" data-testid="button-settings">
-            <Settings className="h-4 w-4" />
-          </button>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="w-full p-0 h-auto justify-start">
+              <div className="flex items-center space-x-3 w-full">
+                <Avatar className="w-10 h-10">
+                  <AvatarImage 
+                    src={user?.avatar || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40"} 
+                    alt="Profile picture"
+                  />
+                  <AvatarFallback data-testid="avatar-fallback">
+                    {user?.name?.charAt(0) || "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="text-sm font-medium" data-testid="text-user-name">
+                    {user?.name || "사용자"}
+                  </p>
+                  <p className="text-xs text-sidebar-foreground/70" data-testid="text-user-role">
+                    {user?.role === 'admin' ? '관리자' : 
+                     user?.role === 'manager' ? '프로젝트 매니저' : '팀원'}
+                  </p>
+                </div>
+                <Settings className="h-4 w-4 text-sidebar-foreground/70" />
+              </div>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem disabled>
+              <Settings className="mr-2 h-4 w-4" />
+              <span>설정</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem 
+              onClick={logout}
+              disabled={isLoggingOut}
+              data-testid="button-logout"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>{isLoggingOut ? "로그아웃 중..." : "로그아웃"}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </aside>
   );
