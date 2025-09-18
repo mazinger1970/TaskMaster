@@ -1,5 +1,6 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type TaskWithAssignee, type ProjectWithTasks, type PublicUser } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { DatabaseStorage } from "./database-storage";
 
 export interface IStorage {
   // User methods
@@ -7,6 +8,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getUsers(): Promise<User[]>;
+  getPublicUsers?(): Promise<PublicUser[]>;
 
   // Project methods
   getProjects(): Promise<Project[]>;
@@ -264,4 +266,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

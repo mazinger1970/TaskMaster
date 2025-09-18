@@ -143,7 +143,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User routes
   app.get("/api/users", async (req, res) => {
     try {
-      const users = await storage.getUsers();
+      const users = await storage.getPublicUsers?.() || [];
       res.json(users);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, relations } from "drizzle-orm";
 import { pgTable, text, varchar, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -27,8 +27,8 @@ export const tasks = pgTable("tasks", {
   description: text("description"),
   status: text("status").notNull().default("todo"), // todo, progress, completed
   priority: text("priority").notNull().default("medium"), // low, medium, high
-  projectId: varchar("project_id").notNull(),
-  assigneeId: varchar("assignee_id"),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  assigneeId: varchar("assignee_id").references(() => users.id, { onDelete: "set null" }),
   dueDate: timestamp("due_date"),
   progress: integer("progress").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -59,10 +59,32 @@ export type Project = typeof projects.$inferSelect;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type Task = typeof tasks.$inferSelect;
 
+export type PublicUser = Omit<User, 'password'>;
+
 export type TaskWithAssignee = Task & {
-  assignee?: User;
+  assignee?: PublicUser;
 };
 
 export type ProjectWithTasks = Project & {
   tasks: TaskWithAssignee[];
 };
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  assignedTasks: many(tasks),
+}));
+
+export const projectsRelations = relations(projects, ({ many }) => ({
+  tasks: many(tasks),
+}));
+
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  project: one(projects, {
+    fields: [tasks.projectId],
+    references: [projects.id],
+  }),
+  assignee: one(users, {
+    fields: [tasks.assigneeId],
+    references: [users.id],
+  }),
+}));

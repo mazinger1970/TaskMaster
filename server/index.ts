@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
 
 const app = express();
 app.use(express.json());
@@ -37,6 +38,11 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize database with sample data only in development
+  if (process.env.NODE_ENV === "development" && storage instanceof (await import("./database-storage")).DatabaseStorage) {
+    await storage.initializeSampleData();
+  }
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

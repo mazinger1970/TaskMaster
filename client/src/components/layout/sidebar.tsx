@@ -16,10 +16,19 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ onProjectSelect }: SidebarProps) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
+
+  const handleProjectClick = (project: Project) => {
+    if (onProjectSelect) {
+      onProjectSelect(project);
+    } else {
+      // Default navigation behavior
+      navigate(`/projects/${project.id}`);
+    }
+  };
 
   const navItems = [
     { path: "/", label: "대시보드", icon: Home },
@@ -78,7 +87,7 @@ export default function Sidebar({ onProjectSelect }: SidebarProps) {
             {projects.slice(0, 5).map((project) => (
               <li key={project.id}>
                 <button
-                  onClick={() => onProjectSelect?.(project)}
+                  onClick={() => handleProjectClick(project)}
                   className="w-full flex items-center space-x-3 px-3 py-2 rounded-lg hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors text-left"
                   data-testid={`button-project-${project.id}`}
                 >
