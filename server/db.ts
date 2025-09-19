@@ -1,9 +1,6 @@
-import { Client, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Client } from 'pg';
 import * as schema from "@shared/schema";
-
-neonConfig.webSocketConstructor = ws;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -11,16 +8,21 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const client = new Client({ connectionString: process.env.DATABASE_URL });
+// Create PostgreSQL client
+export const client = new Client({
+  connectionString: process.env.DATABASE_URL,
+  ssl: false // Disable SSL for local PostgreSQL
+});
 
 // Initialize the client connection
 (async () => {
   try {
     await client.connect();
+    console.log('Database connected successfully');
   } catch (error) {
     console.error('Failed to connect to database:', error);
     throw error;
   }
 })();
 
-export const db = drizzle({ client, schema });
+export const db = drizzle(client, { schema });
