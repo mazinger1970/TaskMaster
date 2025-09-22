@@ -86,7 +86,8 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
-  const host = process.env.HOST || (process.platform === 'win32' ? 'localhost' : '0.0.0.0');
+  const host = process.env.HOST || (process.platform === 'win32' ? '127.0.0.1' : '0.0.0.0');
+  
   const listenOptions: any = { port, host };
   
   // reusePort is not supported on Windows
