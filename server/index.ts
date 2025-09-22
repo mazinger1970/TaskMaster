@@ -87,11 +87,14 @@ app.use((req, res, next) => {
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
   const host = process.env.HOST || (process.platform === 'win32' ? 'localhost' : '0.0.0.0');
-  server.listen({
-    port,
-    host,
-    reusePort: true,
-  }, () => {
+  const listenOptions: any = { port, host };
+  
+  // reusePort is not supported on Windows
+  if (process.platform !== 'win32') {
+    listenOptions.reusePort = true;
+  }
+  
+  server.listen(listenOptions, () => {
     log(`serving on ${host}:${port}`);
   });
 })();
